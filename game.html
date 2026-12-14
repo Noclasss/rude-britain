@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rude Britain?</title>
+<meta name="claude:search" content="A real-or-fake guessing game about cheekily named UK places, such as Bell End, Wetwang and Upper Dicker, mixed with made-up names. Real places are pinned on a map of the UK. Same 10 names for everyone each day, with a daily leaderboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#22305e,#141c38);--land:light-dark(#e4ead8,#c9d4bd);--edge:light-dark(#ffffff,#0a2532);--ink:#fff;--soft:light-dark(#b9d3dd,#9fbfcc);--acc:#ff5a3c;--guess:#ffd23f;--ok:#7ee08a;--panel:light-dark(#2f3f78,#1e2a50)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+header,main,footer{max-width:1240px;margin:0 auto;padding:0 16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;padding-top:14px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0;font-weight:800}
+.meta{color:var(--soft);font-size:15px}
+#card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border-radius:14px;padding:14px 18px;margin:12px 0}
+#ask{color:var(--soft);margin:0}
+#name{font-size:clamp(26px,4.6vw,42px);font-weight:800;line-height:1.1;margin:0}
+#hint{margin:4px 0 0;font-size:17px}
+#hint b.ok{color:var(--ok)}#hint b.no{color:var(--acc)}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+button{font:600 17px Rubik,system-ui,sans-serif;min-height:48px;min-width:110px;padding:0 20px;border:0;border-radius:10px;background:var(--acc);color:#fff;cursor:pointer}
+button.real{background:var(--ok);color:#0a2532}
+button.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--soft)}
+button:focus-visible{outline:3px solid var(--guess);outline-offset:2px}
+#mapwrap{position:relative}
+svg{display:block;width:100%;height:auto;max-height:calc(100vh - 220px)}
+#provs path{fill:var(--land);stroke:var(--edge);stroke-width:5;stroke-linejoin:round}
+.pin{stroke:#0a2532;stroke-width:6;fill:var(--acc)}
+.ring{fill:none;stroke:var(--acc);stroke-width:8}
+.lbl{font:600 170px Rubik,sans-serif;fill:#0a2532;paint-order:stroke;stroke:#fff;stroke-width:28}
+#nowhere{position:absolute;inset:0;display:none;place-items:center;text-align:center;font-size:clamp(20px,3.4vw,30px);font-weight:800;color:#0a2532;pointer-events:none}
+#nowhere span{background:var(--guess);padding:8px 18px;border-radius:10px}
+#end{display:none;padding:8px 0 8px}
+#end h2{font-size:clamp(26px,4vw,38px);line-height:1.1;margin:6px 0}
+.rows{display:grid;gap:6px;margin:14px 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--panel);border-radius:10px;padding:8px 12px}
+.row a{color:var(--ink)}
+.row .ok{color:var(--ok)}.row .no{color:var(--acc)}
+#post{margin:14px 0 0;display:grid;gap:6px;max-width:520px}
+#post[hidden]{display:none}
+#post label{font-weight:600}
+#post input{flex:1;font:16px Rubik,system-ui,sans-serif;min-height:48px;padding:0 12px;border-radius:10px;border:2px solid var(--soft);background:var(--panel);color:var(--ink)}
+#post input:focus-visible{outline:3px solid var(--guess);outline-offset:2px}
+#board{margin:20px 0 8px}
+#board h2{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0 0 4px}
+#lb{list-style:none;padding:0;margin:10px 0;display:grid;gap:6px;max-width:640px}
+#lb li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);border-radius:10px;padding:8px 12px}
+#lb li span:first-child{color:var(--soft);font-weight:600}
+#lb li.me{box-shadow:inset 0 0 0 2px var(--guess)}
+#lb b{color:var(--guess)}
+footer{color:var(--soft);font-size:13px;padding-bottom:20px}
+footer a{color:var(--soft)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rude Britain?</h1>
+  <span class="meta" id="meta">Name 1 of 10 · 0 right</span>
+</header>
+<main>
+  <section id="play">
+    <div id="card">
+      <div>
+        <p id="ask">Real UK place, or made up?</p>
+        <p id="name">Loading…</p>
+        <p id="hint" aria-live="polite"></p>
+      </div>
+      <div class="btns" id="btns">
+        <button class="real" id="bReal">Real</button>
+        <button id="bFake">Fake</button>
+      </div>
+    </div>
+    <div id="mapwrap">
+      <svg id="map" viewBox="__VIEWBOX__" role="img" aria-label="Map of the United Kingdom">
+        <g id="provs">__PROVS__</g>
+        <g id="marks"></g>
+      </svg>
+      <div id="nowhere"><span>Nowhere. We made this one up.</span></div>
+    </div>
+  </section>
+  <section id="end" aria-live="polite">
+    <h2 id="total"></h2>
+    <p id="best" class="meta"></p>
+    <div class="btns"><button id="again">Practice with random names</button><button id="copy" class="alt">Copy score</button></div>
+    <form id="post" hidden>
+      <label for="pname">Your name for the leaderboard</label>
+      <div class="btns"><input id="pname" maxlength="24" required autocomplete="nickname"><button>Post score</button></div>
+    </form>
+    <div class="rows" id="rows"></div>
+  </section>
+  <section id="board">
+    <h2>Today's leaderboard</h2>
+    <p class="meta" id="lbmsg">Loading the leaderboard…</p>
+    <ol id="lb"></ol>
+    <p class="meta" id="lbnote">Everyone plays the same names today; only your first game of the day counts. Ties go to whoever finished first. Finishing today's game puts your name and score here for everyone who can open this page.</p>
+  </section>
+</main>
+<script src="firebase-config.js"></script>
+<footer>
+  Every real place is in OpenStreetMap under that exact name, and was checked in December 2026. Every fake was checked against OpenStreetMap and Wikipedia and matches no place in the UK. Where several places share a name, the map shows one of them. Map data © OpenStreetMap contributors. Keys: R for real, F for fake, Enter for next.
+</footer>
+<script>
+{
+const LAKES = __LAKES__; // [OpenStreetMap id, name, "county, nation", lat, lon, name used by more than one place]
+const FAKES = __FAKES__;
+const ROUNDS = 10;
+// equirectangular around the UK's middle, in quarter-kilometres; same constants as build.mjs
+const D = Math.PI/180, K = 4 * 6371, LAT0 = 54.5, LON0 = -3.5, C = Math.cos(LAT0*D);
+const fwd = (lat, lon) => [K*(lon - LON0)*D*C, -K*(lat - LAT0)*D];
+
+const $ = id => document.getElementById(id);
+const marks = $('marks'), NS = 'http://www.w3.org/2000/svg';
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const shuffle = (a, rnd = Math.random) => { for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(rnd()*(k+1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
+// seeded random (mulberry32 on a string hash): the same day gives every device the same names
+const seeded = str => { let a = 0; for (const c of str) a = Math.imul(a ^ c.charCodeAt(0), 2654435761);
+  return () => { a = a + 0x6D2B79F5 | 0; let x = Math.imul(a ^ a >>> 15, 1 | a); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; };
+// local date, so a new set starts at the player's own midnight
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const nice = day => new Date(day + 'T12:00').toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric'});
+let game, i, done, score, practice, day;
+
+function el(tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text) e.textContent = text;
+  return marks.appendChild(e);
+}
+
+function start(isPractice) {
+  practice = isPractice; day = today();
+  const rnd = practice ? Math.random : seeded('uk-' + day);
+  const reals = shuffle(LAKES.slice(), rnd), fakes = shuffle(FAKES.slice(), rnd);
+  // 4 or 5 real names (40-50%), the rest fake, in random order
+  const nReal = rnd() < 0.5 ? 4 : 5;
+  game = shuffle(Array.from({length: ROUNDS}, (_, k) => k < nReal ? {l: reals.pop()} : {fake: fakes.pop()}), rnd);
+  i = 0; score = 0; $('post').hidden = true;
+  $('ask').textContent = (practice ? 'Practice, random names. ' : `Today's places, ${nice(day)}. `) + 'Real UK place, or made up?';
+  $('play').style.display = ''; $('end').style.display = 'none';
+  show();
+}
+
+function show() {
+  done = false; marks.textContent = ''; $('nowhere').style.display = 'none';
+  const g = game[i];
+  $('name').textContent = g.l ? g.l[1] : g.fake;
+  $('hint').textContent = '';
+  $('btns').innerHTML = '<button class="real" id="bReal">Real</button><button id="bFake">Fake</button>';
+  $('meta').textContent = `Name ${i+1} of ${ROUNDS} · ${score} right`;
+  $('bReal').focus();
+}
+
+function answer(saysReal) {
+  if (done) return;
+  done = true;
+  const g = game[i], real = !!g.l;
+  g.right = saysReal === real; if (g.right) score++;
+  let msg = `<b class="${g.right ? 'ok' : 'no'}">${g.right ? 'Right!' : 'Nope.'}</b> `;
+  if (real) {
+    const [, , pr, lat, lon, multi] = g.l, [x, y] = fwd(lat, lon), east = x > 0;
+    el('circle', {class:'ring', cx:x, cy:y, r:170});
+    el('circle', {class:'pin', cx:x, cy:y, r:55});
+    el('text', {class:'lbl', x: east ? x - 210 : x + 210, y: y + 58, 'text-anchor': east ? 'end' : 'start'}, g.l[1]);
+    msg += `It's real, in ${pr}.` + (multi ? ' More than one place has this name; this is one of them.' : '');
+  } else {
+    $('nowhere').style.display = 'grid';
+    msg += "It's made up. No place in the UK has that name.";
+  }
+  $('hint').innerHTML = msg;
+  $('btns').innerHTML = `<button id="next">${i+1 < ROUNDS ? 'Next name' : 'See results'}</button>`;
+  $('meta').textContent = `Name ${i+1} of ${ROUNDS} · ${score} right`;
+  $('next').focus();
+}
+
+function next() { if (!done) return; if (++i < ROUNDS) show(); else end(); }
+
+function end() {
+  $('play').style.display = 'none'; $('end').style.display = 'block';
+  $('total').textContent = `${score} of ${ROUNDS} right`;
+  $('best').textContent = practice ? "Practice round, so it doesn't go on the leaderboard." : 'Everyone gets these same names today. New places tomorrow.';
+  if (!practice) try { localStorage.setItem('ukDay', JSON.stringify({day, score})); } catch (e) {}
+  $('meta').textContent = `Final: ${score} of ${ROUNDS}`;
+  $('rows').innerHTML = game.map(g => `<div class="row"><span>${g.l
+      ? `<a href="https://www.openstreetmap.org/${esc(g.l[0])}">${esc(g.l[1])}</a>: real, ${esc(g.l[2])}`
+      : `${esc(g.fake)}: fake`}</span><span class="${g.right ? 'ok' : 'no'}">${g.right ? 'You got it' : 'You missed it'}</span></div>`).join('');
+  $('again').focus();
+  if (!practice) onGameEnd(score);
+}
+
+// Already played today on this device: show that instead of replaying today's names.
+function playedToday() {
+  let rec = null;
+  try { rec = JSON.parse(localStorage.getItem('ukDay')); } catch (e) {}
+  if (rec?.day !== today()) return false;
+  practice = false; day = rec.day; score = rec.score; game = [];
+  $('play').style.display = 'none'; $('end').style.display = 'block';
+  $('total').textContent = `You got ${rec.score} of ${ROUNDS} today`;
+  $('best').textContent = 'Everyone gets the same names each day. New places tomorrow. Practice with random names meanwhile.';
+  $('rows').textContent = '';
+  $('meta').textContent = nice(day);
+  if (!rec.posted) onGameEnd(rec.score); // finished but never posted (reloaded, closed the tab, or the post failed)
+  return true;
+}
+
+$('btns').addEventListener('click', e => {
+  if (e.target.id === 'bReal') answer(true);
+  else if (e.target.id === 'bFake') answer(false);
+  else if (e.target.id === 'next') next();
+});
+document.addEventListener('keydown', e => {
+  if ($('play').style.display === 'none' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'r') answer(true); else if (k === 'f') answer(false);
+});
+$('again').addEventListener('click', () => start(true));
+$('copy').addEventListener('click', async () => {
+  // no names in the shared text, so it doesn't give away today's answers
+  const txt = `Rude Britain? ${practice ? 'practice round' : nice(day)}: ${score}/${ROUNDS}` + (game.length ? '\n' + game.map(g => g.right ? '✓' : '✗').join(' ') : '');
+  try { await navigator.clipboard.writeText(txt); $('copy').textContent = 'Copied'; } catch (e) { $('copy').textContent = 'Copy blocked'; }
+  setTimeout(() => $('copy').textContent = 'Copy score', 1800);
+});
+
+// Today's leaderboard. One doc per player at scores/<id> holding {day, score, ...}: a new day's first game
+// replaces it, so the board is "docs where day == today". On the Claude page it uses Claude's shared db
+// (names from Claude accounts); on GitHub Pages it uses Firebase if firebase-config.js is filled in.
+// shortcut: a page left open past midnight keeps showing the earlier day's board until reloaded.
+let mode = null, me = null, user = null, lb = [], lbTimer, lbGen = 0, saveScore = null, lastScore = 0;
+const boardDay = today();
+const lbMsg = s => { $('lbmsg').textContent = s; };
+const saveMsg = s => { $('best').textContent += ' ' + s; };
+const fail = msg => () => { clearTimeout(lbTimer); lbMsg(msg); };
+const ready = (async () => {
+  const cfg = window.FIREBASE_CONFIG;
+  if (window.claude?.use) mode = 'claude';
+  else if (cfg?.apiKey && !cfg.apiKey.startsWith('PASTE')) mode = 'fb';
+  else { $('board').style.display = 'none'; return; }
+  lbTimer = setTimeout(() => lbMsg("Can't reach the leaderboard yet. Your game still works."), 10000);
+  try { await (mode === 'claude' ? claudeBoard() : firebaseBoard(cfg)); }
+  catch (e) { saveScore = null; fail("Couldn't load the leaderboard. Your game still works.")(); }
+})();
+const already = o => `You've already posted today's score (${o.score}). Only your first game each day counts.`;
+
+async function claudeBoard() {
+  let db;
+  [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+  if (!db || !user) { clearTimeout(lbTimer); return lbMsg('Sign in to Claude to see and join the leaderboard.'); }
+  me = await user.id();
+  db.collection('ukscores').where('day', '==', boardDay).limit(500).onSnapshot(s => {
+    if (!s.metadata.fromCache) clearTimeout(lbTimer);
+    lb = s.docs.map(d => ({id: d.id, ...d.data()}));
+    renderLb();
+  }, fail("Couldn't load the leaderboard."));
+  saveScore = async (s, _name, d) => {
+    const ref = db.doc('ukscores/' + me), snap = await ref.get();
+    if (snap.exists && snap.data().day === d) return already(snap.data());
+    await ref.set({day: d, score: s, at: Date.now()});
+    return "Posted to today's leaderboard.";
+  };
+}
+
+async function firebaseBoard(cfg) {
+  const V = 'https://www.gstatic.com/firebasejs/13.4.0/firebase-';
+  const [{initializeApp}, {getAuth, signInAnonymously}, fs] = await Promise.all(['app', 'auth', 'firestore'].map(m => import(V + m + '.js')));
+  const app = initializeApp(cfg), fdb = fs.getFirestore(app);
+  $('lbnote').textContent = "Everyone plays the same names today; only your first game of the day counts (one entry per browser). Ties go to whoever finished first. Names and scores you post can be seen by anyone with the link.";
+  fs.onSnapshot(fs.query(fs.collection(fdb, 'ukscores'), fs.where('day', '==', boardDay), fs.limit(500)), s => {
+    clearTimeout(lbTimer);
+    lb = s.docs.map(d => { const x = d.data(); return {id: d.id, name: x.name, score: x.score, at: x.at?.toMillis?.()}; });
+    renderLb();
+  }, fail("Couldn't load the leaderboard."));
+  me = (await signInAnonymously(getAuth(app))).user.uid;
+  renderLb();
+  saveScore = async (s, name, d) => {
+    const ref = fs.doc(fdb, 'ukscores', me), snap = await fs.getDoc(ref);
+    if (snap.exists() && snap.data().day === d) return already(snap.data());
+    // firestore.rules also refuse a second post for the same day
+    await fs.setDoc(ref, {name, day: d, score: s, at: fs.serverTimestamp()});
+    return "Posted to today's leaderboard.";
+  };
+}
+
+async function renderLb() {
+  const gen = ++lbGen;
+  // shared data is untrusted: keep only sane entries
+  const rows = lb.filter(r => Number.isInteger(r.score) && r.score >= 0 && r.score <= ROUNDS && (mode !== 'fb' || typeof r.name === 'string'))
+    .sort((a, b) => b.score - a.score || (+a.at || 0) - (+b.at || 0)).slice(0, 25);
+  let ps = {};
+  if (mode === 'claude') try { ps = await user.profiles(rows.map(r => r.id)); } catch (e) {}
+  if (gen !== lbGen) return;
+  lbMsg(rows.length ? '' : "No scores yet today. Finish today's game to be first on the board.");
+  $('lb').innerHTML = rows.map((r, k) => `<li class="${r.id === me ? 'me' : ''}"><span>${k+1}</span><span>${esc(mode === 'fb' ? r.name.slice(0, 24) : ps[r.id]?.name || 'Someone')}${r.id === me ? ' (you)' : ''}</span><b>${r.score} / ${ROUNDS}</b></li>`).join('');
+}
+
+let lastDay = '';
+async function onGameEnd(s) {
+  lastScore = s; lastDay = day;
+  await ready;
+  if (!saveScore) return;
+  if (mode === 'claude') return post();
+  let n = '';
+  try { n = localStorage.getItem('ukName') || ''; } catch (e) {}
+  $('pname').value = n; $('post').hidden = false;
+}
+
+async function post(name) {
+  try {
+    saveMsg(await saveScore(lastScore, name, lastDay));
+    try { localStorage.setItem('ukDay', JSON.stringify({day: lastDay, score: lastScore, posted: true})); } catch (e) {}
+  }
+  catch (e) { saveMsg(e?.code === 'invalid_argument' ? 'You have view-only access, so your score was not saved.' : "Couldn't save your score."); }
+}
+
+$('post').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('pname').value.trim().slice(0, 24);
+  if (!name) return;
+  try { localStorage.setItem('ukName', name); } catch (err) {}
+  $('post').hidden = true;
+  post(name);
+});
+
+if (!playedToday()) start(false);
+}
+</script>
+</body>
+</html>
